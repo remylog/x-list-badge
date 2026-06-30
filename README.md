@@ -31,7 +31,7 @@ Yamato Gasai @Tagitsu95... · 2分
 ### 1. リポジトリをクローン（またはZIPダウンロード）
 
 ```bash
-git clone https://github.com/your-username/x-list-badge.git
+git clone https://github.com/remylog/x-list-badge.git
 ```
 
 または GitHub の **Code → Download ZIP** からダウンロードして展開。
