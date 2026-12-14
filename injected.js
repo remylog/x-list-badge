@@ -11,12 +11,6 @@
     'GetUserLists',
     'ListTimeline',
     'ListByRestId',
-    'HomeTimeline',
-    'SearchTimeline',
-    'TweetDetail',
-    'UserTweets',
-    'Following',
-    'Followers',
   ];
 
   function isListEndpoint(url) {
@@ -44,6 +38,18 @@
     return null;
   }
 
+  // 新形式は core、旧形式は legacy にスクリーンネームが入る
+  function getScreenName(user) {
+    return digAny(user, 'core.screen_name', 'legacy.screen_name');
+  }
+
+  // 広告や「おすすめユーザー」はリストのメンバーではないので除外する
+  function isSuggestion(entry) {
+    return /^(promoted|who-to-follow)/i.test(entry?.entryId || '')
+      || dig(entry, 'content.itemContent.promotedMetadata') != null
+      || dig(entry, 'item.itemContent.promotedMetadata') != null;
+  }
+
   // GraphQL レスポンスの instructions 配列からユーザーを再帰的に抽出
   function extractUsersFromInstructions(instructions) {
     const users = [];
@@ -52,9 +58,11 @@
     for (const inst of instructions) {
       const entries = inst.entries || inst.moduleItems || [];
       for (const entry of entries) {
+        if (isSuggestion(entry)) continue;
         collectUserFromContent(dig(entry, 'content'), users);
         const items = dig(entry, 'content.items') || [];
         for (const item of items) {
+          if (isSuggestion(item)) continue;
           collectUserFromContent(dig(item, 'item'), users);
           collectUserFromContent(dig(item, 'item.itemContent'), users);
         }
@@ -70,10 +78,8 @@
       'user_results.result',
     );
     if (userResult) {
-      // 新API: core.screen_name / 旧API: legacy.screen_name の両方を試す
-      const sn   = digAny(userResult, 'core.screen_name',   'legacy.screen_name');
-      const name = digAny(userResult, 'core.name',          'legacy.name');
-      if (sn) users.push({ screenName: sn.toLowerCase(), name });
+      const sn = getScreenName(userResult);
+      if (sn) users.push({ screenName: sn.toLowerCase() });
     }
     // ツイート内のユーザー (tweet_results)
     const tweetUser = digAny(content,
@@ -81,9 +87,8 @@
       'tweet_results.result.core.user_results.result',
     );
     if (tweetUser) {
-      const sn   = digAny(tweetUser, 'core.screen_name',   'legacy.screen_name');
-      const name = digAny(tweetUser, 'core.name',          'legacy.name');
-      if (sn) users.push({ screenName: sn.toLowerCase(), name });
+      const sn = getScreenName(tweetUser);
+      if (sn) users.push({ screenName: sn.toLowerCase() });
     }
   }
 
@@ -101,7 +106,7 @@
         if (listObj) {
           const id = listObj.id_str || listObj.rest_id;
           const name = listObj.name;
-          const owner = dig(listObj, 'user_results.result.legacy.screen_name');
+          const owner = getScreenName(dig(listObj, 'user_results.result'));
           if (id) lists.push({ id, name, owner });
         }
       }
@@ -136,7 +141,7 @@
           || null;
 
         const listName  = listObj?.name;
-        const listOwner = dig(listObj, 'user_results.result.legacy.screen_name');
+        const listOwner = getScreenName(dig(listObj, 'user_results.result'));
 
         const instructions = digAny(data,
           'data.list.members_timeline.timeline.instructions',
@@ -162,10 +167,7 @@
         const listObj = digAny(data, 'data.list', 'list');
         const listId  = getUrlVar(url, 'listId') || listObj?.id_str || listObj?.rest_id;
         const listName  = listObj?.name;
-        const listOwner = digAny(listObj,
-          'user_results.result.core.screen_name',
-          'user_results.result.legacy.screen_name',
-        );
+        const listOwner = getScreenName(dig(listObj, 'user_results.result'));
         if (listId && listName) {
           result.lists[listId] = { id: listId, name: listName, owner: listOwner };
         }
@@ -173,10 +175,8 @@
 
       // ListMemberships
       if (url.includes('ListMemberships')) {
-        const screenName = digAny(data,
-          'data.user.result.legacy.screen_name',
-          'user.result.legacy.screen_name',
-        )?.toLowerCase();
+        const screenName = getScreenName(digAny(data, 'data.user.result', 'user.result'))
+          ?.toLowerCase();
         const instructions = digAny(data,
           'data.user.result.lists_timeline.timeline.instructions',
           'user.result.lists_timeline.timeline.instructions',
@@ -202,24 +202,14 @@
 
       // ListTimeline (リストのTL: ツイートからユーザーを収集)
       if (url.includes('ListTimeline')) {
-        // リストIDをURLから取得
-        const listIdMatch = url.match(/variables=.*?listId[^&]*/);
-        let listId = null;
-        if (listIdMatch) {
-          try {
-            const vars = JSON.parse(decodeURIComponent(url.split('variables=')[1]?.split('&')[0] || '{}'));
-            listId = vars.listId;
-          } catch(e) {}
-        }
-
         const instructions = digAny(data,
           'data.list.tweets_timeline.timeline.instructions',
           'list.tweets_timeline.timeline.instructions',
         );
         const listObj = digAny(data, 'data.list', 'list');
         const listName = listObj?.name;
-        const listOwner = dig(listObj, 'user_results.result.legacy.screen_name');
-        const resolvedId = listId || listObj?.id_str || listObj?.rest_id;
+        const listOwner = getScreenName(dig(listObj, 'user_results.result'));
+        const resolvedId = getUrlVar(url, 'listId') || listObj?.id_str || listObj?.rest_id;
 
         if (instructions && resolvedId) {
           if (!result.lists[resolvedId]) result.lists[resolvedId] = { id: resolvedId, name: listName, owner: listOwner };
@@ -233,24 +223,8 @@
         }
       }
 
-      // タイムライン系 (HomeTimeline / SearchTimeline / UserTweets)
-      const timelineEndpoints = ['HomeTimeline', 'SearchTimeline', 'TweetDetail', 'UserTweets', 'Following', 'Followers'];
-      if (timelineEndpoints.some(ep => url.includes(ep))) {
-        const instructions = digAny(data,
-          'data.home.home_timeline_urt.instructions',
-          'data.search_by_raw_query.search_timeline.timeline.instructions',
-          'data.threaded_conversation_with_injections_v2.instructions',
-          'data.user.result.timeline_v2.timeline.instructions',
-          'data.user.result.timeline.timeline.instructions',
-        );
-        if (instructions) {
-          extractUsersFromInstructions(instructions);
-          // ここではリスト情報がないのでユーザー収集のみ（将来の拡張用）
-        }
-      }
-
     } catch (e) {
-      console.warn('[XLC] parse error:', e);
+      console.warn('[XLB] parse error:', e);
     }
 
     return result;
@@ -262,14 +236,14 @@
       Object.keys(extracted.lists).length > 0 ||
       Object.keys(extracted.userLists).length > 0;
     if (hasData) {
-      window.dispatchEvent(new CustomEvent('x-list-checker-data', { detail: extracted }));
+      window.dispatchEvent(new CustomEvent('x-list-badge-data', { detail: extracted }));
     }
   }
 
   // fetch 傍受
   window.fetch = async function (...args) {
     const response = await originalFetch.apply(this, args);
-    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || String(args[0]));
 
     if (isListEndpoint(url)) {
       try {
@@ -282,13 +256,13 @@
 
   // XHR 傍受
   XMLHttpRequest.prototype.open = function (method, url, ...rest) {
-    this._xlcUrl = url;
+    this._xlbUrl = url;
     return originalXHROpen.call(this, method, url, ...rest);
   };
 
   XMLHttpRequest.prototype.send = function (...args) {
-    if (this._xlcUrl && isListEndpoint(this._xlcUrl)) {
-      const url = this._xlcUrl;
+    if (this._xlbUrl && isListEndpoint(this._xlbUrl)) {
+      const url = this._xlbUrl;
       this.addEventListener('load', function () {
         try {
           const data = JSON.parse(this.responseText);
@@ -299,5 +273,5 @@
     return originalXHRSend.apply(this, args);
   };
 
-  console.log('[X List Checker] injected.js loaded');
+  console.log('[X List Badge] injected.js loaded');
 })();

@@ -1,29 +1,25 @@
 {
   "manifest_version": 3,
-  "name": "X List Checker",
-  "version": "1.0.0",
+  "name": "X List Badge",
+  "version": "1.0.1",
   "description": "TLや検索結果でユーザーがどのリストに登録されているかを表示します",
   "permissions": [
-    "storage",
-    "scripting"
+    "storage"
   ],
   "host_permissions": [
     "https://x.com/*",
     "https://twitter.com/*"
   ],
-  "background": {
-    "service_worker": "background.js"
-  },
   "content_scripts": [
     {
       "matches": ["https://x.com/*", "https://twitter.com/*"],
-      "js": ["content.js"],
+      "js": ["lib.js", "content.js"],
       "run_at": "document_start"
     }
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "X List Checker"
+    "default_title": "X List Badge"
   },
   "web_accessible_resources": [
     {
