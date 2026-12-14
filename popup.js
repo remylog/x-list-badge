@@ -12,7 +12,7 @@ function render(filter = '') {
   // フィルタ
   const filtered = q
     ? users.filter(([sn, ls]) =>
-        sn.includes(q) || ls.some(l => (l.name || '').toLowerCase().includes(q))
+        sn.includes(q) || ls.some(l => XLB.listLabel(l, listInfo).toLowerCase().includes(q))
       )
     : users;
 
@@ -49,7 +49,7 @@ function render(filter = '') {
     for (const l of lists) {
       const tag = document.createElement('span');
       tag.className = 'list-tag';
-      tag.textContent = l.name || `リスト${l.id}`;
+      tag.textContent = XLB.listLabel(l, listInfo);
       tag.title = l.owner ? `by @${l.owner}` : '';
       if (l.id) {
         tag.addEventListener('click', (e) => {

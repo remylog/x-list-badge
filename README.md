@@ -60,7 +60,7 @@ X（`x.com`）を開き、拡張機能アイコンがツールバーに表示さ
 |---|---|
 | リストページ（`x.com/i/lists/XXXX`）を開く | リスト名・オーナー |
 | リストの「メンバー」タブをスクロール | メンバー全員のリスト登録情報 |
-| TL・検索結果を閲覧 | 表示されたユーザーのツイート情報 |
+| リストのタイムラインを閲覧 | 投稿者をそのリストのメンバーとして登録（広告は除く） |
 
 > **ポイント:** リストのメンバーページを開いてスクロールすると、そのリストのメンバー全員が一度に収集されます。
 
@@ -96,7 +96,8 @@ X のページ
        └─ GraphQL レスポンスを解析
             ├─ ListByRestId  → リスト名・オーナー
             ├─ ListMembers   → リストのメンバー一覧
-            └─ ListMemberships → ユーザーのリスト登録状況
+            ├─ ListMemberships → ユーザーのリスト登録状況
+            └─ ListTimeline    → リストに投稿したユーザー
                  └─ chrome.storage.local に保存
                       └─ TL・検索結果にバッジ表示 (content.js)
 ```
@@ -108,11 +109,12 @@ X のページ
 ```
 x-list-badge/
 ├── manifest.json    # 拡張機能の設定
-├── background.js    # サービスワーカー
+├── lib.js           # 共有処理（データの統合・表示名）
 ├── content.js       # ページへのバッジ表示
 ├── injected.js      # fetch/XHR傍受・データ解析
 ├── popup.html       # ポップアップUI
-└── popup.js         # ポップアップのロジック
+├── popup.js         # ポップアップのロジック
+└── LICENSE          # MIT License
 ```
 
 ---
@@ -126,4 +128,4 @@ x-list-badge/
 
 ## ライセンス
 
-MIT License
+[MIT License](LICENSE)
