@@ -1,20 +1,54 @@
-# Safari 版（macOS）
+# Safari 版(macOS)のビルドと導入
 
-拡張機能のコードは Chrome 版と共用です（リポジトリ直下）。このフォルダには Safari 用の Xcode プロジェクトだけがあります。
+配布用の ZIP はありません。使う Mac でソースからビルドします。
+拡張機能のコードは Chrome 版と共用で、このフォルダには Safari 用の Xcode プロジェクトがあります。
 
-## 入れ方
+## 必要なもの
 
-1. `X List Badge/X List Badge.xcodeproj` を Xcode で開く
-2. 「Signing & Capabilities」で、アプリと Extension の両方の Team を選ぶ
-3. ⌘R で実行する
-4. Safari の「設定」→「機能拡張」でオンにし、対象サイトを許可する
+- macOS 27.3 以降
+- Xcode 27.3 以降(一度起動して、追加コンポーネントの導入を済ませる)
+- Xcode の設定で追加した Apple Account
 
-一覧に出ないときは、Safari の開発者向け設定で「未署名の機能拡張を許可」をオンにします（Safari を終了すると戻ります）。
+## 初回の手順
 
-ツールバーの X List Badge から確認できます。収集データは Chrome 版と別で、X のリストを開くと蓄積されます。
+1. 取得する(非公開リポジトリは、先に `gh auth login` などでログインする)
 
-## 更新のしかた
+   ```bash
+   git clone https://github.com/remylog/x-list-badge.git ~/Developer/x-list-badge
+   ```
 
-- コードを直したら Xcode で ⌘R を押し、ページを再読み込みする
-- 拡張機能にファイルやフォルダを**追加**したときは、Xcode の Extension ターゲットにも追加する
-- Team を選ぶとプロジェクトファイルに Team ID が書き込まれます。公開リポジトリではコミットしないでください
+2. プロジェクトを開く
+
+   ```bash
+   open ~/Developer/x-list-badge/"safari/X List Badge/X List Badge.xcodeproj"
+   ```
+
+3. 「Signing & Capabilities」で、アプリと Extension の**両方**の Team を選ぶ
+4. ビルドして `~/Applications` に入れる
+
+   ```bash
+   cd ~/Developer/x-list-badge && xcodebuild -project "safari/X List Badge/X List Badge.xcodeproj" -scheme "X List Badge" -configuration Release -derivedDataPath /tmp/safari-build-x-list-badge build && mkdir -p ~/Applications && ditto "/tmp/safari-build-x-list-badge/Build/Products/Release/X List Badge.app" ~/Applications/"X List Badge.app" && open ~/Applications/"X List Badge.app"
+   ```
+
+   `BUILD SUCCEEDED` のあと、アプリのウィンドウが開けば成功です。
+5. Safari の「設定」→「機能拡張」でオンにする
+6. x.com へのアクセスを許可してページを再読み込みし、リストのメンバー画面を開くとバッジが出ます。
+
+一覧に出ないときは Safari を開き直します。それでも出ないときは、開発者向け設定の「未署名の機能拡張を許可」をオンにします(Safari を終了すると戻ります)。
+
+収集データは Chrome 版と別で、引き継がれません。
+
+`~/Applications` のアプリを削除すると、拡張機能も使えなくなります。
+
+## 更新
+
+```bash
+cd ~/Developer/x-list-badge && git pull --autostash
+```
+
+そのあと手順 4 をもう一度実行し、ページを再読み込みします。
+
+## 開発時の注意
+
+- Team を選ぶとプロジェクトファイルに Team ID が書き込まれます。この変更はコミットしないでください
+- 拡張機能にファイルやフォルダを追加したときは、Xcode の Extension ターゲットにも追加してください

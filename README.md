@@ -129,3 +129,7 @@ x-list-badge/
 ## ライセンス
 
 [MIT License](LICENSE)
+
+## Safari 版(macOS)
+
+ソースからビルドして使います。手順は [safari/README.md](safari/README.md) を参照してください。
