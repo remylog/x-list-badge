@@ -236,7 +236,7 @@
       Object.keys(extracted.lists).length > 0 ||
       Object.keys(extracted.userLists).length > 0;
     if (hasData) {
-      window.dispatchEvent(new CustomEvent('x-list-badge-data', { detail: extracted }));
+      window.postMessage({ type: 'x-list-badge-data', detail: extracted }, location.origin);
     }
   }
 
