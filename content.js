@@ -15,8 +15,9 @@
   // 読み込みと書き込みが交差しないよう、1件ずつ順に処理する
   let saveQueue = Promise.resolve();
 
-  window.addEventListener('x-list-badge-data', (e) => {
-    const incoming = e.detail || {};
+  window.addEventListener('message', (e) => {
+    if (e.source !== window || e.data?.type !== 'x-list-badge-data') return;
+    const incoming = e.data.detail || {};
     saveQueue = saveQueue
       .then(async () => {
         const stored = await chrome.storage.local.get(['userLists', 'listInfo']);
